@@ -2,6 +2,8 @@
 
 An interactive single-file HTML, CSS, and JavaScript calculator inspired by the **iOS 27 Liquid Glass** design language — with zero external dependencies.
 
+**Live Demo:** https://pratikadhikari98.github.io/calculate-AR/
+
 ## Features
 
 - **iOS 27 Liquid Glass material**: Layered `backdrop-filter` blur/saturation, darkened rim edges for depth, bright specular highlights, pointer-tracked caustic sheen on hover, and tactile spring press animations.
