@@ -1,0 +1,2459 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-accent="amber">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>iOS 27 Calculator — Liquid Glass</title>
+  <meta name="description" content="An interactive HTML, CSS, and JavaScript calculator inspired by iOS 27 Liquid Glass design, featuring a Clear-to-Tinted glass slider, Basic and Scientific modes, and a floating history sheet." />
+  <style>
+    /* ============================================================
+       iOS 27 Liquid Glass Design Tokens
+       Refinements: improved diffusion, darkened rim edge for depth,
+       brighter specular highlights, and dynamic Clear↔Tinted slider
+       ============================================================ */
+    :root {
+      /* Driven live by the iOS 27 Liquid Glass slider (0..1, default 0.5) */
+      --lg-t: 0.5;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+
+      /* Radii & Motion */
+      --radius-shell: 44px;
+      --radius-pill: 999px;
+      --spring: cubic-bezier(0.22, 1.32, 0.36, 1);
+      --smooth: cubic-bezier(0.28, 0.11, 0.32, 1);
+
+      /* Dynamic Liquid Glass Material Variables (updated via JS) */
+      --glass-blur: 22px;
+      --glass-sat: 165%;
+      --glass-bright: 1.06;
+
+      --shell-bg: rgba(18, 20, 26, 0.44);
+      --key-bg: rgba(255, 255, 255, 0.11);
+      --key-bg-hover: rgba(255, 255, 255, 0.18);
+      --key-fn-bg: rgba(215, 222, 236, 0.24);
+      --key-fn-bg-hover: rgba(215, 222, 236, 0.32);
+      --key-sci-bg: rgba(255, 255, 255, 0.075);
+      --key-sci-bg-hover: rgba(255, 255, 255, 0.14);
+
+      /* iOS 27 signature darkened edge + bright specular highlight */
+      --edge-dark: rgba(0, 0, 0, 0.46);
+      --edge-light: rgba(255, 255, 255, 0.42);
+      --edge-light-soft: rgba(255, 255, 255, 0.18);
+      --shell-edge-light: rgba(255, 255, 255, 0.32);
+      --shell-edge-dark: rgba(0, 0, 0, 0.62);
+      --specular-opacity: 0.38;
+
+      --key-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.26);
+      --shell-shadow: 0 32px 80px -20px rgba(0, 0, 0, 0.72), 0 10px 30px -10px rgba(0, 0, 0, 0.48);
+
+      /* Text */
+      --bg-page: #06070a;
+      --text-primary: rgba(255, 255, 255, 0.96);
+      --text-secondary: rgba(235, 240, 250, 0.62);
+      --text-muted: rgba(235, 240, 250, 0.46);
+      --text-fn: rgba(255, 255, 255, 0.96);
+      --text-on-op: #ffffff;
+      --text-on-eq: #ffffff;
+
+      /* Accent palette (default: Classic iOS Amber) */
+      --op-rgb: 255, 159, 10;
+      --op-solid: #ff9f0a;
+      --op-text-active: #ff9f0a;
+      --op-bg: rgba(255, 159, 10, 0.78);
+      --op-bg-hover: rgba(255, 174, 48, 0.88);
+      --op-edge: rgba(255, 224, 166, 0.55);
+
+      --eq-rgb: 255, 159, 10;
+      --eq-bg: rgba(255, 159, 10, 0.88);
+      --eq-bg-hover: rgba(255, 178, 56, 0.95);
+      --eq-edge: rgba(255, 232, 184, 0.64);
+
+      --divider: rgba(255, 255, 255, 0.11);
+      --sheet-bg: rgba(20, 22, 28, 0.78);
+      --pill-bg: rgba(22, 25, 32, 0.56);
+    }
+
+    /* Light Mode */
+    html[data-theme="light"] {
+      --bg-page: #edf1f6;
+      --text-primary: rgba(14, 18, 28, 0.94);
+      --text-secondary: rgba(26, 34, 52, 0.58);
+      --text-muted: rgba(26, 34, 52, 0.44);
+      --text-fn: rgba(14, 18, 28, 0.92);
+
+      --edge-dark: rgba(14, 20, 34, 0.18);
+      --edge-light: rgba(255, 255, 255, 0.92);
+      --edge-light-soft: rgba(255, 255, 255, 0.55);
+      --shell-edge-light: rgba(255, 255, 255, 0.88);
+      --shell-edge-dark: rgba(15, 23, 42, 0.16);
+      --key-shadow: 0 10px 22px -10px rgba(15, 23, 42, 0.22), 0 2px 5px rgba(15, 23, 42, 0.08);
+      --shell-shadow: 0 32px 72px -24px rgba(15, 23, 42, 0.26), 0 10px 28px -12px rgba(15, 23, 42, 0.12);
+      --divider: rgba(15, 23, 42, 0.10);
+      --sheet-bg: rgba(246, 248, 252, 0.82);
+      --pill-bg: rgba(255, 255, 255, 0.52);
+    }
+
+    /* Accent: Calc 27 (Blue operators + Lime equals) */
+    html[data-accent="ocean"] {
+      --op-rgb: 42, 132, 255;
+      --op-solid: #2a84ff;
+      --op-text-active: #1d6fe6;
+      --op-edge: rgba(196, 224, 255, 0.62);
+      --eq-rgb: 142, 214, 38;
+      --eq-edge: rgba(232, 255, 184, 0.72);
+      --text-on-eq: #122104;
+    }
+    html[data-theme="dark"][data-accent="ocean"] {
+      --op-text-active: #6cb0ff;
+    }
+
+    /* Accent: Titanium Mono */
+    html[data-accent="mono"] {
+      --op-rgb: 120, 128, 142;
+      --op-solid: #6f7785;
+      --op-text-active: #d9dee8;
+      --op-edge: rgba(255, 255, 255, 0.45);
+      --eq-rgb: 232, 236, 244;
+      --eq-edge: rgba(255, 255, 255, 0.85);
+      --text-on-eq: #0d1016;
+    }
+    html[data-theme="light"][data-accent="mono"] {
+      --op-rgb: 64, 72, 86;
+      --op-solid: #3e4654;
+      --op-text-active: #2a313c;
+      --eq-rgb: 18, 22, 30;
+      --eq-edge: rgba(255, 255, 255, 0.42);
+      --text-on-eq: #f7f9fc;
+    }
+
+    /* ============================================================
+       Base Reset & Ambient Refractable Canvas
+       ============================================================ */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      width: 100%;
+      overflow-x: hidden;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: 24px 16px 28px;
+      position: relative;
+      transition: background-color 0.45s var(--smooth), color 0.35s var(--smooth);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Soft organic wallpaper orbs behind the glass so Liquid Glass visibly refracts */
+    .ambient-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(56px);
+      will-change: transform;
+      transition: background 0.6s var(--smooth), opacity 0.6s var(--smooth);
+    }
+
+    .orb-1 {
+      width: min(62vw, 560px);
+      height: min(62vw, 560px);
+      top: -12%;
+      left: 8%;
+      background: radial-gradient(circle at 35% 35%, rgba(255, 166, 48, 0.62), rgba(224, 98, 36, 0.24) 55%, transparent 74%);
+      animation: floatA 22s ease-in-out infinite alternate;
+    }
+
+    .orb-2 {
+      width: min(68vw, 620px);
+      height: min(68vw, 620px);
+      bottom: -18%;
+      right: 6%;
+      background: radial-gradient(circle at 40% 40%, rgba(56, 134, 246, 0.56), rgba(32, 74, 168, 0.22) 55%, transparent 75%);
+      animation: floatB 26s ease-in-out infinite alternate;
+    }
+
+    .orb-3 {
+      width: min(46vw, 420px);
+      height: min(46vw, 420px);
+      top: 38%;
+      left: 44%;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(circle at 50% 50%, rgba(120, 210, 200, 0.34), rgba(80, 140, 175, 0.14) 55%, transparent 72%);
+      animation: floatC 19s ease-in-out infinite alternate;
+    }
+
+    /* Crisp optical lens ring behind center so Ultra-Clear slider shows refraction clearly */
+    .lens-ribbon {
+      position: absolute;
+      width: min(92vw, 760px);
+      height: min(92vw, 760px);
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-18deg);
+      border-radius: 42% 58% 55% 45% / 48% 42% 58% 52%;
+      border: 26px solid rgba(255, 255, 255, 0.055);
+      filter: blur(18px);
+      opacity: 0.72;
+      animation: spinSlow 46s linear infinite;
+    }
+
+    html[data-theme="light"] .orb-1 {
+      background: radial-gradient(circle at 35% 35%, rgba(255, 186, 108, 0.72), rgba(255, 148, 86, 0.24) 56%, transparent 76%);
+    }
+    html[data-theme="light"] .orb-2 {
+      background: radial-gradient(circle at 40% 40%, rgba(114, 178, 255, 0.72), rgba(146, 206, 255, 0.28) 55%, transparent 76%);
+    }
+    html[data-theme="light"] .orb-3 {
+      background: radial-gradient(circle at 50% 50%, rgba(154, 232, 198, 0.52), rgba(176, 224, 214, 0.18) 56%, transparent 75%);
+    }
+    html[data-theme="light"] .lens-ribbon {
+      border-color: rgba(255, 255, 255, 0.52);
+    }
+
+    html[data-accent="ocean"] .orb-1 {
+      background: radial-gradient(circle at 35% 35%, rgba(62, 168, 255, 0.64), rgba(28, 92, 220, 0.24) 56%, transparent 74%);
+    }
+    html[data-accent="ocean"] .orb-2 {
+      background: radial-gradient(circle at 40% 40%, rgba(142, 224, 68, 0.44), rgba(38, 176, 128, 0.20) 56%, transparent 75%);
+    }
+    html[data-accent="mono"] .orb-1 {
+      background: radial-gradient(circle at 35% 35%, rgba(196, 204, 218, 0.42), rgba(92, 102, 118, 0.18) 56%, transparent 74%);
+    }
+    html[data-accent="mono"] .orb-2 {
+      background: radial-gradient(circle at 40% 40%, rgba(128, 138, 156, 0.40), rgba(52, 60, 72, 0.18) 56%, transparent 75%);
+    }
+    html[data-accent="mono"] .orb-3 {
+      background: radial-gradient(circle at 50% 50%, rgba(226, 232, 240, 0.24), transparent 72%);
+    }
+
+    @keyframes floatA {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(56px, 44px) scale(1.1); }
+    }
+    @keyframes floatB {
+      0% { transform: translate(0, 0) scale(1.04); }
+      100% { transform: translate(-48px, -38px) scale(0.96); }
+    }
+    @keyframes floatC {
+      0% { transform: translate(-50%, -50%) scale(0.95); }
+      100% { transform: translate(-44%, -56%) scale(1.12); }
+    }
+    @keyframes spinSlow {
+      to { transform: translate(-50%, -50%) rotate(342deg); }
+    }
+
+    /* ============================================================
+       Layout Container
+       ============================================================ */
+    .stage {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 820px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+    }
+
+    /* ============================================================
+       Floating Liquid Glass Calculator Shell
+       ============================================================ */
+    .calc-shell {
+      position: relative;
+      width: 100%;
+      max-width: 374px;
+      border-radius: var(--radius-shell);
+      padding: 18px 18px 22px;
+      background: var(--shell-bg);
+      backdrop-filter: blur(var(--shell-blur, 26px)) saturate(var(--glass-sat)) brightness(var(--glass-bright));
+      -webkit-backdrop-filter: blur(var(--shell-blur, 26px)) saturate(var(--glass-sat)) brightness(var(--glass-bright));
+      box-shadow:
+        var(--shell-shadow),
+        0 0 0 1px var(--shell-edge-dark),
+        inset 0 1px 0 0 var(--shell-edge-light),
+        inset 0 -1px 0 0 rgba(255, 255, 255, 0.08),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      transition: max-width 0.42s var(--smooth), background-color 0.35s var(--smooth), box-shadow 0.35s var(--smooth);
+    }
+
+    .calc-shell.is-scientific {
+      max-width: 780px;
+    }
+
+    /* Subtle glass diagonal sheen across the outer casing */
+    .calc-shell::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      background:
+        linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 34%, transparent 56%, rgba(255, 255, 255, 0.05) 100%);
+      opacity: var(--specular-opacity);
+      z-index: 0;
+    }
+
+    .calc-inner {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Top Chrome (inside shell, like iOS 27 navigation bar) */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 36px;
+      gap: 8px;
+    }
+
+    .top-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nav-pill {
+      height: 36px;
+      min-width: 36px;
+      padding: 0 10px;
+      border-radius: var(--radius-pill);
+      border: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 560;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      background: var(--key-bg);
+      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+      box-shadow:
+        0 4px 12px -4px rgba(0, 0, 0, 0.28),
+        0 0 0 1px var(--edge-dark),
+        inset 0 1px 0 0 var(--edge-light),
+        inset 0 0 0 0.5px var(--edge-light-soft);
+      transition: transform 0.28s var(--spring), background-color 0.2s ease, box-shadow 0.25s ease;
+    }
+
+    .nav-pill.icon-only {
+      padding: 0;
+      width: 36px;
+    }
+
+    .nav-pill:hover {
+      background: var(--key-bg-hover);
+    }
+
+    .nav-pill:active {
+      transform: scale(0.91);
+    }
+
+    .nav-pill[aria-pressed="true"] {
+      background: rgba(var(--op-rgb), 0.22);
+      color: var(--op-text-active);
+      box-shadow:
+        0 4px 12px -4px rgba(var(--op-rgb), 0.25),
+        0 0 0 1px rgba(var(--op-rgb), 0.42),
+        inset 0 1px 0 0 var(--edge-light);
+    }
+
+    .angle-badge {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: var(--text-secondary);
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      background: transparent;
+      border: 0;
+      cursor: default;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    .calc-shell.is-scientific .angle-badge {
+      opacity: 1;
+    }
+
+    .app-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+
+    /* ============================================================
+       Display Area
+       ============================================================ */
+    .display {
+      padding: 18px 10px 6px;
+      min-height: 124px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: flex-end;
+      gap: 6px;
+      cursor: pointer;
+      position: relative;
+      border-radius: 20px;
+      transition: background-color 0.2s ease;
+    }
+
+    .display:hover .copy-hint {
+      opacity: 0.85;
+    }
+
+    .copy-hint {
+      position: absolute;
+      top: 6px;
+      left: 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      pointer-events: none;
+    }
+
+    .expr-line {
+      width: 100%;
+      min-height: 28px;
+      text-align: right;
+      font-size: 21px;
+      font-weight: 400;
+      line-height: 1.28;
+      letter-spacing: -0.015em;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+      overflow-x: auto;
+      white-space: nowrap;
+      scrollbar-width: none;
+    }
+
+    .expr-line::-webkit-scrollbar {
+      display: none;
+    }
+
+    .result-line {
+      width: 100%;
+      text-align: right;
+      font-size: 64px;
+      font-weight: 300;
+      line-height: 1.04;
+      letter-spacing: -0.038em;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      transition: font-size 0.14s var(--smooth), color 0.3s ease;
+    }
+
+    .result-line::-webkit-scrollbar {
+      display: none;
+    }
+
+    .result-line.is-error {
+      color: #ff6b63;
+      font-weight: 400;
+    }
+
+    /* Copied toast */
+    .toast {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translate(-50%, -8px) scale(0.94);
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      background: var(--sheet-bg);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--edge-dark), inset 0 1px 0 var(--edge-light);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.32s var(--spring);
+      z-index: 30;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+    }
+
+    /* ============================================================
+       Keypads Grid (Basic 4×5 + Scientific 6×5)
+       ============================================================ */
+    .keypads-wrap {
+      display: grid;
+      grid-template-columns: 0fr 1fr;
+      gap: 0;
+      transition: grid-template-columns 0.42s var(--smooth), gap 0.42s var(--smooth);
+      align-items: stretch;
+    }
+
+    .calc-shell.is-scientific .keypads-wrap {
+      grid-template-columns: 1.48fr 1fr;
+      gap: 12px;
+    }
+
+    .sci-pad {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 10px;
+      align-content: space-between;
+      overflow: hidden;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateX(-14px) scale(0.97);
+      pointer-events: none;
+      transition: opacity 0.28s ease, transform 0.42s var(--smooth), visibility 0s linear 0.35s;
+      min-width: 0;
+    }
+
+    .calc-shell.is-scientific .sci-pad {
+      opacity: 1;
+      visibility: visible;
+      transform: translateX(0) scale(1);
+      pointer-events: auto;
+      transition: opacity 0.28s ease, transform 0.42s var(--smooth), visibility 0s linear 0s;
+    }
+
+    .basic-pad {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 11px;
+      min-width: 0;
+    }
+
+    /* ============================================================
+       Liquid Glass Buttons (iOS 27 Optical Layering)
+       ============================================================ */
+    .key {
+      --mx: 50%;
+      --my: 20%;
+      position: relative;
+      height: 70px;
+      border-radius: var(--radius-pill);
+      border: 0;
+      padding: 0;
+      margin: 0;
+      font-family: inherit;
+      font-size: 29px;
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: var(--key-bg);
+      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(var(--glass-bright));
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(var(--glass-bright));
+      box-shadow:
+        var(--key-shadow),
+        0 0 0 1px var(--edge-dark),
+        inset 0 1.25px 0 0 var(--edge-light),
+        inset 0 -1px 0 0 rgba(255, 255, 255, 0.10),
+        inset 0 0 0 0.75px var(--edge-light-soft);
+      transition:
+        transform 0.34s var(--spring),
+        background-color 0.2s ease,
+        color 0.2s ease,
+        box-shadow 0.25s ease,
+        filter 0.18s ease;
+    }
+
+    /* Pointer-tracked liquid caustic sheen */
+    .key::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background:
+        radial-gradient(circle 64px at var(--mx) var(--my), rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.08) 42%, transparent 72%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.02) 38%, transparent 62%, rgba(255, 255, 255, 0.07) 100%);
+      opacity: var(--specular-opacity);
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    /* Crisp dark rim inner vignette (iOS 27 darker edge depth cue) */
+    .key::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      box-shadow: inset 0 -10px 18px -12px rgba(0, 0, 0, 0.32);
+      pointer-events: none;
+      opacity: 0.55;
+    }
+
+    html[data-theme="light"] .key::after {
+      box-shadow: inset 0 -8px 16px -12px rgba(15, 23, 42, 0.18);
+    }
+
+    .key:hover {
+      background: var(--key-bg-hover);
+    }
+
+    .key:hover::before {
+      opacity: calc(var(--specular-opacity) + 0.18);
+    }
+
+    .key:active,
+    .key.is-pressed {
+      transform: scale(0.915);
+      filter: brightness(1.16);
+      transition: transform 0.09s ease-out, filter 0.09s ease-out;
+    }
+
+    .key:focus-visible,
+    .nav-pill:focus-visible,
+    .accent-dot:focus-visible,
+    .sheet-btn:focus-visible,
+    .history-item:focus-visible {
+      outline: 2px solid var(--op-solid);
+      outline-offset: 2px;
+    }
+
+    /* Top Function Keys (AC/⌫, ±, %) */
+    .key--fn {
+      background: var(--key-fn-bg);
+      color: var(--text-fn);
+      font-size: 25px;
+      font-weight: 500;
+    }
+
+    .key--fn:hover {
+      background: var(--key-fn-bg-hover);
+    }
+
+    .key--fn.is-ac {
+      font-size: 24px;
+      letter-spacing: -0.02em;
+    }
+
+    /* Operator Keys (÷, ×, −, +) */
+    .key--op {
+      background: var(--op-bg);
+      color: var(--text-on-op);
+      font-size: 33px;
+      font-weight: 450;
+      box-shadow:
+        0 10px 22px -8px rgba(var(--op-rgb), 0.48),
+        0 2px 6px rgba(0, 0, 0, 0.22),
+        0 0 0 1px rgba(0, 0, 0, 0.28),
+        inset 0 1.25px 0 0 var(--op-edge),
+        inset 0 -1px 0 0 rgba(0, 0, 0, 0.16);
+    }
+
+    .key--op:hover {
+      background: var(--op-bg-hover);
+    }
+
+    .key--op.is-active {
+      background: rgba(255, 255, 255, 0.94);
+      color: var(--op-text-active);
+      box-shadow:
+        0 10px 24px -8px rgba(var(--op-rgb), 0.46),
+        0 0 0 1px rgba(var(--op-rgb), 0.4),
+        inset 0 1.5px 0 0 #ffffff;
+    }
+
+    /* Equals Key */
+    .key--eq {
+      background: var(--eq-bg);
+      color: var(--text-on-eq);
+      font-size: 33px;
+      font-weight: 500;
+      box-shadow:
+        0 10px 24px -8px rgba(var(--eq-rgb), 0.50),
+        0 2px 6px rgba(0, 0, 0, 0.22),
+        0 0 0 1px rgba(0, 0, 0, 0.26),
+        inset 0 1.25px 0 0 var(--eq-edge),
+        inset 0 -1px 0 0 rgba(0, 0, 0, 0.14);
+    }
+
+    .key--eq:hover {
+      background: var(--eq-bg-hover);
+    }
+
+    /* Scientific Keys */
+    .key--sci {
+      background: var(--key-sci-bg);
+      font-size: 16px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+
+    .key--sci:hover {
+      background: var(--key-sci-bg-hover);
+    }
+
+    .key--sci.is-toggled {
+      background: rgba(255, 255, 255, 0.88);
+      color: #0e1118;
+    }
+
+    html[data-theme="light"] .key--sci.is-toggled {
+      background: rgba(18, 22, 32, 0.88);
+      color: #ffffff;
+    }
+
+    .key--sci.has-memory {
+      box-shadow:
+        var(--key-shadow),
+        0 0 0 1px rgba(var(--op-rgb), 0.6),
+        inset 0 1.25px 0 0 var(--edge-light);
+      color: var(--op-text-active);
+    }
+
+    .key--sci sup, .key--sci sub {
+      font-size: 0.64em;
+      line-height: 0;
+    }
+
+    .key--icon svg {
+      width: 24px;
+      height: 24px;
+      stroke-width: 1.9;
+    }
+
+    .nav-pill svg {
+      width: 17px;
+      height: 17px;
+      stroke-width: 1.9;
+    }
+
+    /* ============================================================
+       History Floating Glass Sheet
+       ============================================================ */
+    .history-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.24);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease;
+      z-index: 15;
+    }
+
+    .history-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .history-sheet {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      max-height: 76%;
+      border-radius: 34px;
+      background: var(--sheet-bg);
+      backdrop-filter: blur(34px) saturate(180%);
+      -webkit-backdrop-filter: blur(34px) saturate(180%);
+      box-shadow:
+        0 24px 60px -12px rgba(0, 0, 0, 0.56),
+        0 0 0 1px var(--shell-edge-dark),
+        inset 0 1px 0 0 var(--shell-edge-light);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      visibility: hidden;
+      transform: translateY(108%);
+      transition: transform 0.42s var(--spring), visibility 0s linear 0.42s;
+      z-index: 20;
+    }
+
+    .history-sheet.open {
+      visibility: visible;
+      transform: translateY(0);
+      transition: transform 0.42s var(--spring), visibility 0s linear 0s;
+    }
+
+    .sheet-grabber {
+      width: 38px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--text-muted);
+      margin: 10px auto 6px;
+      opacity: 0.55;
+      flex-shrink: 0;
+    }
+
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 18px 12px;
+      border-bottom: 1px solid var(--divider);
+      flex-shrink: 0;
+    }
+
+    .sheet-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 620;
+      letter-spacing: -0.02em;
+    }
+
+    .sheet-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sheet-btn {
+      border: 0;
+      background: transparent;
+      color: var(--op-text-active);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 560;
+      padding: 5px 10px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+
+    .sheet-btn:hover {
+      background: rgba(var(--op-rgb), 0.14);
+    }
+
+    .sheet-btn.danger {
+      color: #ff6961;
+    }
+
+    .sheet-btn.danger:hover {
+      background: rgba(255, 105, 97, 0.14);
+    }
+
+    .history-list {
+      overflow-y: auto;
+      padding: 8px 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      scrollbar-width: thin;
+    }
+
+    .history-empty {
+      padding: 36px 16px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    .history-item {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      text-align: right;
+      padding: 10px 12px;
+      border-radius: 18px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: background-color 0.18s ease;
+      font-family: inherit;
+    }
+
+    .history-item:hover {
+      background: var(--key-bg);
+    }
+
+    .history-expr {
+      font-size: 14px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+      word-break: break-all;
+    }
+
+    .history-res {
+      font-size: 23px;
+      font-weight: 500;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    /* ============================================================
+       Floating iOS 27 Appearance Control Dock
+       (Liquid Glass Clear↔Tinted Slider + Theme + Accent Dots)
+       ============================================================ */
+    .glass-dock {
+      width: 100%;
+      max-width: 374px;
+      border-radius: 26px;
+      padding: 12px 16px;
+      background: var(--pill-bg);
+      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+      box-shadow:
+        0 18px 40px -16px rgba(0, 0, 0, 0.42),
+        0 0 0 1px var(--shell-edge-dark),
+        inset 0 1px 0 0 var(--shell-edge-light);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: max-width 0.42s var(--smooth);
+    }
+
+    .dock-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .dock-label {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dock-value {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .accent-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .accent-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      position: relative;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+      transition: transform 0.24s var(--spring), box-shadow 0.2s ease;
+    }
+
+    .accent-dot:hover {
+      transform: scale(1.14);
+    }
+
+    .accent-dot[aria-checked="true"] {
+      box-shadow: 0 0 0 2px var(--bg-page), 0 0 0 3.5px var(--text-primary);
+    }
+
+    .accent-dot[data-swatch="amber"] {
+      background: linear-gradient(135deg, #ffc24a, #ff8f00);
+    }
+    .accent-dot[data-swatch="ocean"] {
+      background: linear-gradient(135deg, #2e8bff 0% 50%, #92e22a 50% 100%);
+    }
+    .accent-dot[data-swatch="mono"] {
+      background: linear-gradient(135deg, #e5e9f0, #5b6370);
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .slider-end {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    /* Custom iOS 27 Glass Slider */
+    .lg-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.14) 0%,
+        rgba(255, 255, 255, 0.42) 100%
+      );
+      outline: none;
+      cursor: pointer;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+    }
+
+    html[data-theme="light"] .lg-slider {
+      background: linear-gradient(
+        90deg,
+        rgba(15, 23, 42, 0.10) 0%,
+        rgba(15, 23, 42, 0.34) 100%
+      );
+    }
+
+    .lg-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 26px;
+      height: 18px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(8px);
+      box-shadow:
+        0 3px 10px rgba(0, 0, 0, 0.32),
+        0 0 0 0.75px rgba(0, 0, 0, 0.22),
+        inset 0 1px 0 #ffffff;
+      cursor: grab;
+      transition: transform 0.22s var(--spring);
+    }
+
+    .lg-slider::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      transform: scale(1.12);
+    }
+
+    .lg-slider::-moz-range-thumb {
+      width: 26px;
+      height: 18px;
+      border: 0;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.9);
+      box-shadow:
+        0 3px 10px rgba(0, 0, 0, 0.32),
+        0 0 0 0.75px rgba(0, 0, 0, 0.22),
+        inset 0 1px 0 #ffffff;
+      cursor: grab;
+      transition: transform 0.22s var(--spring);
+    }
+
+    /* Responsive adjustments for mobile / narrow viewports */
+    @media (max-width: 720px) {
+      .calc-shell.is-scientific {
+        max-width: 420px;
+      }
+
+      .calc-shell.is-scientific .keypads-wrap {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+
+      .sci-pad {
+        display: none;
+      }
+
+      .calc-shell.is-scientific .sci-pad {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 7px;
+      }
+
+      .calc-shell.is-scientific .key--sci {
+        height: 44px;
+        font-size: 13.5px;
+      }
+
+      .calc-shell.is-scientific .basic-pad .key {
+        height: 58px;
+        font-size: 25px;
+      }
+
+      .calc-shell.is-scientific .basic-pad .key--op,
+      .calc-shell.is-scientific .basic-pad .key--eq {
+        font-size: 28px;
+      }
+
+      .calc-shell.is-scientific .display {
+        min-height: 92px;
+        padding-top: 8px;
+      }
+    }
+
+    @media (max-width: 400px) {
+      body {
+        padding: 14px 10px 20px;
+      }
+      .calc-shell {
+        padding: 14px 12px 18px;
+        border-radius: 36px;
+      }
+      .basic-pad {
+        gap: 9px;
+      }
+      .key {
+        height: 64px;
+        font-size: 26px;
+      }
+      .result-line {
+        font-size: 54px;
+      }
+    }
+
+    /* Respect OS Reduce Transparency setting (iOS 27 HIG) */
+    @media (prefers-reduced-transparency: reduce) {
+      .calc-shell,
+      .key,
+      .nav-pill,
+      .glass-dock,
+      .history-sheet {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+      }
+      .calc-shell {
+        background: #17191f;
+      }
+      html[data-theme="light"] .calc-shell {
+        background: #f2f4f8;
+      }
+      .key {
+        background: #2b2f3a;
+      }
+      html[data-theme="light"] .key {
+        background: #ffffff;
+      }
+      .key--fn {
+        background: #484e5c;
+      }
+      html[data-theme="light"] .key--fn {
+        background: #dfe4ec;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .orb, .lens-ribbon {
+        animation: none !important;
+      }
+      * {
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Ambient Background Layers (for optical refraction behind Liquid Glass) -->
+  <div class="ambient-stage" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <div class="lens-ribbon"></div>
+  </div>
+
+  <main class="stage">
+    <h1 class="app-label">iOS 27 Liquid Glass Calculator</h1>
+
+    <!-- Calculator Floating Glass Shell -->
+    <section class="calc-shell" id="calcShell" aria-label="iOS 27 Calculator">
+      <div class="toast" id="toast" role="status" aria-live="polite">Copied</div>
+
+      <div class="calc-inner">
+        <!-- Top Navigation Bar -->
+        <header class="top-bar">
+          <div class="top-group">
+            <button
+              type="button"
+              class="nav-pill icon-only"
+              id="historyBtn"
+              aria-label="Calculation history"
+              title="History"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="4" y1="6" x2="20" y2="6" />
+                <line x1="4" y1="12" x2="14" y2="12" />
+                <line x1="4" y1="18" x2="11" y2="18" />
+                <circle cx="17.5" cy="15.5" r="3.5" />
+                <path d="M17.5 14v1.6l1.1.9" />
+              </svg>
+            </button>
+            <span class="angle-badge" id="angleBadge">Deg</span>
+          </div>
+
+          <div class="top-group">
+            <button
+              type="button"
+              class="nav-pill icon-only"
+              id="themeBtn"
+              aria-label="Switch to light mode"
+              title="Toggle light or dark mode"
+            >
+              <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4.2" />
+                <path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" />
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <!-- Display -->
+        <div class="display" id="displayArea" role="region" aria-label="Calculator display" title="Click to copy result">
+          <span class="copy-hint" id="copyHint">Tap result to copy</span>
+          <div class="expr-line" id="exprLine" aria-live="polite"></div>
+          <div class="result-line" id="resultLine" aria-live="polite">0</div>
+        </div>
+
+        <!-- Keypads -->
+        <div class="keypads-wrap">
+          <!-- Scientific Keypad (hidden smoothly in Basic mode) -->
+          <div class="sci-pad" id="sciPad" aria-label="Scientific functions">
+            <!-- Row 1 -->
+            <button type="button" class="key key--sci" data-action="paren" data-val="(" aria-label="Open parenthesis">(</button>
+            <button type="button" class="key key--sci" data-action="paren" data-val=")" aria-label="Close parenthesis">)</button>
+            <button type="button" class="key key--sci" data-action="mem" data-val="mc" aria-label="Memory clear">mc</button>
+            <button type="button" class="key key--sci" data-action="mem" data-val="m+" aria-label="Memory add">m+</button>
+            <button type="button" class="key key--sci" data-action="mem" data-val="m-" aria-label="Memory subtract">m−</button>
+            <button type="button" class="key key--sci" id="mrBtn" data-action="mem" data-val="mr" aria-label="Memory recall">mr</button>
+
+            <!-- Row 2 -->
+            <button type="button" class="key key--sci" id="secondBtn" data-action="second" aria-pressed="false" aria-label="Second functions">2<sup>nd</sup></button>
+            <button type="button" class="key key--sci" data-action="unary" data-val="sq" aria-label="Square">x<sup>2</sup></button>
+            <button type="button" class="key key--sci" data-action="unary" data-val="cb" aria-label="Cube">x<sup>3</sup></button>
+            <button type="button" class="key key--sci" data-action="op" data-val="^" aria-label="Power">x<sup>y</sup></button>
+            <button type="button" class="key key--sci" id="expBtn" data-action="unary" data-val="exp" aria-label="e to the power of x">e<sup>x</sup></button>
+            <button type="button" class="key key--sci" id="pow10Btn" data-action="unary" data-val="pow10" aria-label="10 to the power of x">10<sup>x</sup></button>
+
+            <!-- Row 3 -->
+            <button type="button" class="key key--sci" data-action="unary" data-val="inv" aria-label="Reciprocal">1/x</button>
+            <button type="button" class="key key--sci" data-action="unary" data-val="sqrt" aria-label="Square root"><sup>2</sup>√x</button>
+            <button type="button" class="key key--sci" data-action="unary" data-val="cbrt" aria-label="Cube root"><sup>3</sup>√x</button>
+            <button type="button" class="key key--sci" data-action="unary" data-val="abs" aria-label="Absolute value">|x|</button>
+            <button type="button" class="key key--sci" id="lnBtn" data-action="unary" data-val="ln" aria-label="Natural logarithm">ln</button>
+            <button type="button" class="key key--sci" id="logBtn" data-action="unary" data-val="log10" aria-label="Base 10 logarithm">log<sub>10</sub></button>
+
+            <!-- Row 4 -->
+            <button type="button" class="key key--sci" data-action="unary" data-val="fact" aria-label="Factorial">x!</button>
+            <button type="button" class="key key--sci" id="sinBtn" data-action="trig" data-val="sin" aria-label="Sine">sin</button>
+            <button type="button" class="key key--sci" id="cosBtn" data-action="trig" data-val="cos" aria-label="Cosine">cos</button>
+            <button type="button" class="key key--sci" id="tanBtn" data-action="trig" data-val="tan" aria-label="Tangent">tan</button>
+            <button type="button" class="key key--sci" data-action="const" data-val="e" aria-label="Euler's number">e</button>
+            <button type="button" class="key key--sci" data-action="ee" aria-label="Scientific notation EE">EE</button>
+
+            <!-- Row 5 -->
+            <button type="button" class="key key--sci" id="angleBtn" data-action="angle" aria-label="Toggle degrees or radians">Rad</button>
+            <button type="button" class="key key--sci" id="sinhBtn" data-action="trig" data-val="sinh" aria-label="Hyperbolic sine">sinh</button>
+            <button type="button" class="key key--sci" id="coshBtn" data-action="trig" data-val="cosh" aria-label="Hyperbolic cosine">cosh</button>
+            <button type="button" class="key key--sci" id="tanhBtn" data-action="trig" data-val="tanh" aria-label="Hyperbolic tangent">tanh</button>
+            <button type="button" class="key key--sci" data-action="const" data-val="pi" aria-label="Pi">π</button>
+            <button type="button" class="key key--sci" data-action="rand" aria-label="Random number">Rand</button>
+          </div>
+
+          <!-- Basic 4×5 Keypad -->
+          <div class="basic-pad" id="basicPad" aria-label="Basic calculator keypad">
+            <!-- Row 1 -->
+            <button type="button" class="key key--fn key--icon is-ac" id="clearBtn" data-action="clear" aria-label="All Clear">AC</button>
+            <button type="button" class="key key--fn" id="negBtn" data-action="negate" aria-label="Toggle positive or negative"><sup>+</sup>/<sub>−</sub></button>
+            <button type="button" class="key key--fn" id="pctBtn" data-action="percent" aria-label="Percent">%</button>
+            <button type="button" class="key key--op" data-action="op" data-val="/" aria-label="Divide">÷</button>
+
+            <!-- Row 2 -->
+            <button type="button" class="key" data-action="digit" data-val="7">7</button>
+            <button type="button" class="key" data-action="digit" data-val="8">8</button>
+            <button type="button" class="key" data-action="digit" data-val="9">9</button>
+            <button type="button" class="key key--op" data-action="op" data-val="*" aria-label="Multiply">×</button>
+
+            <!-- Row 3 -->
+            <button type="button" class="key" data-action="digit" data-val="4">4</button>
+            <button type="button" class="key" data-action="digit" data-val="5">5</button>
+            <button type="button" class="key" data-action="digit" data-val="6">6</button>
+            <button type="button" class="key key--op" data-action="op" data-val="-" aria-label="Subtract">−</button>
+
+            <!-- Row 4 -->
+            <button type="button" class="key" data-action="digit" data-val="1">1</button>
+            <button type="button" class="key" data-action="digit" data-val="2">2</button>
+            <button type="button" class="key" data-action="digit" data-val="3">3</button>
+            <button type="button" class="key key--op" data-action="op" data-val="+" aria-label="Add">+</button>
+
+            <!-- Row 5 -->
+            <button type="button" class="key key--icon" id="modeBtn" data-action="mode" aria-pressed="false" aria-label="Toggle scientific calculator" title="Scientific mode">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="4" y="3.5" width="16" height="17" rx="3.2" />
+                <line x1="7.5" y1="8" x2="16.5" y2="8" />
+                <circle cx="8.5" cy="12.5" r="0.85" fill="currentColor" stroke="none" />
+                <circle cx="12" cy="12.5" r="0.85" fill="currentColor" stroke="none" />
+                <circle cx="15.5" cy="12.5" r="0.85" fill="currentColor" stroke="none" />
+                <circle cx="8.5" cy="16.2" r="0.85" fill="currentColor" stroke="none" />
+                <circle cx="12" cy="16.2" r="0.85" fill="currentColor" stroke="none" />
+                <circle cx="15.5" cy="16.2" r="0.85" fill="currentColor" stroke="none" />
+              </svg>
+            </button>
+            <button type="button" class="key" data-action="digit" data-val="0">0</button>
+            <button type="button" class="key" data-action="dot" aria-label="Decimal point">.</button>
+            <button type="button" class="key key--eq" id="eqBtn" data-action="equals" aria-label="Equals">=</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- History Drawer Overlay (iOS 27 Floating Glass Sheet) -->
+      <div class="history-backdrop" id="historyBackdrop"></div>
+      <aside class="history-sheet" id="historySheet" aria-label="Calculation history" aria-hidden="true">
+        <div class="sheet-grabber"></div>
+        <div class="sheet-header">
+          <h2 class="sheet-title">History</h2>
+          <div class="sheet-actions">
+            <button type="button" class="sheet-btn danger" id="clearHistoryBtn">Clear</button>
+            <button type="button" class="sheet-btn" id="closeHistoryBtn">Done</button>
+          </div>
+        </div>
+        <div class="history-list" id="historyList"></div>
+      </aside>
+    </section>
+
+    <!-- iOS 27 Liquid Glass Appearance Dock -->
+    <section class="glass-dock" aria-label="Liquid Glass appearance settings">
+      <div class="dock-top">
+        <label class="dock-label" for="glassSlider">
+          Liquid Glass
+          <span class="dock-value" id="glassLabel">Default</span>
+        </label>
+        <div class="accent-group" role="radiogroup" aria-label="Accent color theme">
+          <button type="button" class="accent-dot" data-swatch="amber" role="radio" aria-checked="true" aria-label="Classic Amber accent" title="Amber"></button>
+          <button type="button" class="accent-dot" data-swatch="ocean" role="radio" aria-checked="false" aria-label="Calc 27 Blue and Lime accent" title="Calc 27"></button>
+          <button type="button" class="accent-dot" data-swatch="mono" role="radio" aria-checked="false" aria-label="Titanium Monochrome accent" title="Titanium"></button>
+        </div>
+      </div>
+      <div class="slider-row">
+        <span class="slider-end">Clear</span>
+        <input
+          type="range"
+          id="glassSlider"
+          class="lg-slider"
+          min="0"
+          max="100"
+          value="50"
+          aria-label="Liquid Glass transparency from ultra-clear to tinted"
+        />
+        <span class="slider-end">Tinted</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* ============================================================
+         DOM References
+         ============================================================ */
+      const root = document.documentElement;
+      const calcShell = document.getElementById("calcShell");
+      const displayArea = document.getElementById("displayArea");
+      const exprLine = document.getElementById("exprLine");
+      const resultLine = document.getElementById("resultLine");
+      const clearBtn = document.getElementById("clearBtn");
+      const modeBtn = document.getElementById("modeBtn");
+      const themeBtn = document.getElementById("themeBtn");
+      const themeIcon = document.getElementById("themeIcon");
+      const glassSlider = document.getElementById("glassSlider");
+      const glassLabel = document.getElementById("glassLabel");
+      const accentDots = Array.from(document.querySelectorAll(".accent-dot"));
+      const toast = document.getElementById("toast");
+
+      const historyBtn = document.getElementById("historyBtn");
+      const historySheet = document.getElementById("historySheet");
+      const historyBackdrop = document.getElementById("historyBackdrop");
+      const closeHistoryBtn = document.getElementById("closeHistoryBtn");
+      const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+      const historyList = document.getElementById("historyList");
+
+      const secondBtn = document.getElementById("secondBtn");
+      const angleBtn = document.getElementById("angleBtn");
+      const angleBadge = document.getElementById("angleBadge");
+      const mrBtn = document.getElementById("mrBtn");
+      const expBtn = document.getElementById("expBtn");
+      const pow10Btn = document.getElementById("pow10Btn");
+      const lnBtn = document.getElementById("lnBtn");
+      const logBtn = document.getElementById("logBtn");
+      const sinBtn = document.getElementById("sinBtn");
+      const cosBtn = document.getElementById("cosBtn");
+      const tanBtn = document.getElementById("tanBtn");
+      const sinhBtn = document.getElementById("sinhBtn");
+      const coshBtn = document.getElementById("coshBtn");
+      const tanhBtn = document.getElementById("tanhBtn");
+
+      const OP_SYMBOL = { "+": "+", "-": "−", "*": "×", "/": "÷", "^": "^" };
+      const BACKSPACE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 6.5h-11l-5.5 5.5 5.5 5.5h11a1.5 1.5 0 0 0 1.5-1.5v-8a1.5 1.5 0 0 0-1.5-1.5z"/><line x1="12.5" y1="9.7" x2="17" y2="14.2"/><line x1="17" y1="9.7" x2="12.5" y2="14.2"/></svg>`;
+
+      /* ============================================================
+         Persisted Preferences & Calculator State
+         ============================================================ */
+      const STORAGE_KEY = "ios27_calc_state_v1";
+      let prefs = {
+        theme: "dark",
+        accent: "amber",
+        glass: 50,
+        scientific: false,
+        angle: "deg",
+        history: []
+      };
+
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        if (saved && typeof saved === "object") {
+          prefs = { ...prefs, ...saved };
+          if (!Array.isArray(prefs.history)) prefs.history = [];
+        }
+      } catch {
+        // Ignore storage errors
+      }
+
+      const savePrefs = () => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+        } catch {
+          // Ignore storage quota errors
+        }
+      };
+
+      const state = {
+        // Expression is stored as a list of string tokens:
+        // numbers like "12.5", "3.14159", "-5", "1e+5", operators "+","-","*","/","^", parens "(", ")"
+        tokens: [],
+        current: "0",        // active number being edited or last evaluated result
+        entering: false,     // true while actively typing digits into current
+        justEvaluated: false,
+        error: false,
+        lastExprDisplay: "",
+        repeatOp: null,      // { op, operand } for repeated "=" presses
+        memory: 0,
+        second: false
+      };
+
+      /* ============================================================
+         iOS 27 Liquid Glass Material Tuning (Clear ↔ Tinted Slider)
+         ============================================================ */
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function applyGlassMaterial() {
+        const t = Math.max(0, Math.min(1, prefs.glass / 100));
+        const isLight = prefs.theme === "light";
+
+        root.style.setProperty("--lg-t", t.toFixed(3));
+
+        // Blur increases smoothly from crisp ultra-clear lensing to plush frosted tint
+        const blur = lerp(7, 36, t);
+        const shellBlur = lerp(10, 40, t);
+        const sat = lerp(215, 132, t);
+        const bright = isLight ? lerp(1.03, 1.01, t) : lerp(1.12, 1.02, t);
+
+        root.style.setProperty("--glass-blur", `${blur.toFixed(1)}px`);
+        root.style.setProperty("--shell-blur", `${shellBlur.toFixed(1)}px`);
+        root.style.setProperty("--glass-sat", `${sat.toFixed(0)}%`);
+        root.style.setProperty("--glass-bright", bright.toFixed(2));
+
+        // iOS 27 darkened edge & specular intensity
+        if (isLight) {
+          root.style.setProperty("--shell-bg", `rgba(255, 255, 255, ${lerp(0.18, 0.78, t).toFixed(3)})`);
+          root.style.setProperty("--key-bg", `rgba(255, 255, 255, ${lerp(0.20, 0.84, t).toFixed(3)})`);
+          root.style.setProperty("--key-bg-hover", `rgba(255, 255, 255, ${lerp(0.32, 0.94, t).toFixed(3)})`);
+          root.style.setProperty("--key-fn-bg", `rgba(196, 206, 222, ${lerp(0.24, 0.78, t).toFixed(3)})`);
+          root.style.setProperty("--key-fn-bg-hover", `rgba(196, 206, 222, ${lerp(0.36, 0.88, t).toFixed(3)})`);
+          root.style.setProperty("--key-sci-bg", `rgba(255, 255, 255, ${lerp(0.14, 0.68, t).toFixed(3)})`);
+          root.style.setProperty("--key-sci-bg-hover", `rgba(255, 255, 255, ${lerp(0.26, 0.80, t).toFixed(3)})`);
+          root.style.setProperty("--edge-dark", `rgba(14, 22, 36, ${lerp(0.22, 0.14, t).toFixed(3)})`);
+          root.style.setProperty("--edge-light", `rgba(255, 255, 255, ${lerp(0.96, 0.85, t).toFixed(3)})`);
+          root.style.setProperty("--specular-opacity", lerp(0.88, 0.42, t).toFixed(2));
+          root.style.setProperty("--pill-bg", `rgba(255, 255, 255, ${lerp(0.24, 0.80, t).toFixed(3)})`);
+        } else {
+          root.style.setProperty("--shell-bg", `rgba(16, 18, 24, ${lerp(0.14, 0.76, t).toFixed(3)})`);
+          root.style.setProperty("--key-bg", `rgba(255, 255, 255, ${lerp(0.055, 0.21, t).toFixed(3)})`);
+          root.style.setProperty("--key-bg-hover", `rgba(255, 255, 255, ${lerp(0.12, 0.29, t).toFixed(3)})`);
+          root.style.setProperty("--key-fn-bg", `rgba(218, 226, 242, ${lerp(0.12, 0.36, t).toFixed(3)})`);
+          root.style.setProperty("--key-fn-bg-hover", `rgba(218, 226, 242, ${lerp(0.20, 0.44, t).toFixed(3)})`);
+          root.style.setProperty("--key-sci-bg", `rgba(255, 255, 255, ${lerp(0.035, 0.15, t).toFixed(3)})`);
+          root.style.setProperty("--key-sci-bg-hover", `rgba(255, 255, 255, ${lerp(0.09, 0.22, t).toFixed(3)})`);
+          root.style.setProperty("--edge-dark", `rgba(0, 0, 0, ${lerp(0.56, 0.38, t).toFixed(3)})`);
+          root.style.setProperty("--edge-light", `rgba(255, 255, 255, ${lerp(0.58, 0.30, t).toFixed(3)})`);
+          root.style.setProperty("--specular-opacity", lerp(0.72, 0.28, t).toFixed(2));
+          root.style.setProperty("--pill-bg", `rgba(18, 20, 26, ${lerp(0.22, 0.78, t).toFixed(3)})`);
+        }
+
+        const opRgb = getComputedStyle(root).getPropertyValue("--op-rgb").trim() || "255, 159, 10";
+        const eqRgb = getComputedStyle(root).getPropertyValue("--eq-rgb").trim() || opRgb;
+        root.style.setProperty("--op-bg", `rgba(${opRgb}, ${lerp(0.46, 0.92, t).toFixed(3)})`);
+        root.style.setProperty("--op-bg-hover", `rgba(${opRgb}, ${lerp(0.60, 0.98, t).toFixed(3)})`);
+        root.style.setProperty("--eq-bg", `rgba(${eqRgb}, ${lerp(0.56, 0.96, t).toFixed(3)})`);
+        root.style.setProperty("--eq-bg-hover", `rgba(${eqRgb}, ${lerp(0.70, 1.0, t).toFixed(3)})`);
+
+        if (prefs.glass <= 15) glassLabel.textContent = "Ultra-clear";
+        else if (prefs.glass < 42) glassLabel.textContent = "Clear";
+        else if (prefs.glass <= 58) glassLabel.textContent = "Default";
+        else if (prefs.glass < 85) glassLabel.textContent = "Frosted";
+        else glassLabel.textContent = "Tinted";
+      }
+
+      function applyTheme() {
+        root.setAttribute("data-theme", prefs.theme);
+        const isLight = prefs.theme === "light";
+        themeBtn.setAttribute("aria-label", isLight ? "Switch to dark mode" : "Switch to light mode");
+        themeIcon.innerHTML = isLight
+          ? `<path d="M20.4 14.5A8.2 8.2 0 1 1 9.5 3.6a6.4 6.4 0 0 0 10.9 10.9z" />`
+          : `<circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" />`;
+        applyGlassMaterial();
+      }
+
+      function applyAccent() {
+        root.setAttribute("data-accent", prefs.accent);
+        accentDots.forEach((dot) => {
+          dot.setAttribute("aria-checked", dot.dataset.swatch === prefs.accent ? "true" : "false");
+        });
+        applyGlassMaterial();
+      }
+
+      function applyMode() {
+        calcShell.classList.toggle("is-scientific", !!prefs.scientific);
+        modeBtn.setAttribute("aria-pressed", prefs.scientific ? "true" : "false");
+        updateAngleUI();
+        updateDisplay();
+      }
+
+      function updateAngleUI() {
+        const isRad = prefs.angle === "rad";
+        angleBadge.textContent = isRad ? "Rad" : "Deg";
+        angleBtn.textContent = isRad ? "Deg" : "Rad";
+        angleBtn.setAttribute("aria-label", isRad ? "Switch to degrees" : "Switch to radians");
+      }
+
+      function updateSecondUI() {
+        secondBtn.classList.toggle("is-toggled", state.second);
+        secondBtn.setAttribute("aria-pressed", state.second ? "true" : "false");
+        if (state.second) {
+          expBtn.innerHTML = `y<sup>x</sup>`;
+          expBtn.dataset.action = "op";
+          expBtn.dataset.val = "^";
+          pow10Btn.innerHTML = `2<sup>x</sup>`;
+          pow10Btn.dataset.val = "pow2";
+          lnBtn.innerHTML = `log<sub>2</sub>`;
+          lnBtn.dataset.val = "log2";
+          logBtn.innerHTML = `log<sub>e</sub>`;
+          logBtn.dataset.val = "ln";
+          sinBtn.innerHTML = `sin<sup>−1</sup>`;
+          sinBtn.dataset.val = "asin";
+          cosBtn.innerHTML = `cos<sup>−1</sup>`;
+          cosBtn.dataset.val = "acos";
+          tanBtn.innerHTML = `tan<sup>−1</sup>`;
+          tanBtn.dataset.val = "atan";
+          sinhBtn.innerHTML = `sinh<sup>−1</sup>`;
+          sinhBtn.dataset.val = "asinh";
+          coshBtn.innerHTML = `cosh<sup>−1</sup>`;
+          coshBtn.dataset.val = "acosh";
+          tanhBtn.innerHTML = `tanh<sup>−1</sup>`;
+          tanhBtn.dataset.val = "atanh";
+        } else {
+          expBtn.innerHTML = `e<sup>x</sup>`;
+          expBtn.dataset.action = "unary";
+          expBtn.dataset.val = "exp";
+          pow10Btn.innerHTML = `10<sup>x</sup>`;
+          pow10Btn.dataset.val = "pow10";
+          lnBtn.innerHTML = `ln`;
+          lnBtn.dataset.val = "ln";
+          logBtn.innerHTML = `log<sub>10</sub>`;
+          logBtn.dataset.val = "log10";
+          sinBtn.innerHTML = `sin`;
+          sinBtn.dataset.val = "sin";
+          cosBtn.innerHTML = `cos`;
+          cosBtn.dataset.val = "cos";
+          tanBtn.innerHTML = `tan`;
+          tanBtn.dataset.val = "tan";
+          sinhBtn.innerHTML = `sinh`;
+          sinhBtn.dataset.val = "sinh";
+          coshBtn.innerHTML = `cosh`;
+          coshBtn.dataset.val = "cosh";
+          tanhBtn.innerHTML = `tanh`;
+          tanhBtn.dataset.val = "tanh";
+        }
+      }
+
+      /* ============================================================
+         Number Formatting & Safe Expression Parser (no eval)
+         ============================================================ */
+      function isOperator(tok) {
+        return tok === "+" || tok === "-" || tok === "*" || tok === "/" || tok === "^";
+      }
+
+      function cleanFloat(n) {
+        if (!Number.isFinite(n)) return NaN;
+        if (Math.abs(n) === 0) return 0;
+        const p = parseFloat(n.toPrecision(12));
+        return Math.abs(p) < 1e-14 ? 0 : p;
+      }
+
+      function formatNumber(raw) {
+        if (raw === "Error" || raw === "Undefined") return raw;
+        const str = String(raw);
+        if (str === "-" || str === "-0") return str;
+
+        // Preserve scientific notation cleanly
+        if (/[eE]/.test(str)) {
+          if (str.endsWith("e") || str.endsWith("e+") || str.endsWith("e-")) {
+            return str;
+          }
+          const num = Number(str);
+          if (!Number.isFinite(num)) return "Error";
+          return num.toExponential(6).replace(/\.?0+e/, "e").replace("+", "");
+        }
+
+        const neg = str.startsWith("-");
+        const unsigned = neg ? str.slice(1) : str;
+        const [intPart, decPart] = unsigned.split(".");
+        const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        const sign = neg ? "−" : "";
+        if (decPart !== undefined) {
+          return `${sign}${formattedInt}.${decPart}`;
+        }
+        return `${sign}${formattedInt}`;
+      }
+
+      function toResultString(n) {
+        if (!Number.isFinite(n)) return "Error";
+        const c = cleanFloat(n);
+        if (c === 0) return "0";
+        const abs = Math.abs(c);
+        if (abs >= 1e12 || (abs > 0 && abs < 1e-8)) {
+          return c.toExponential(6).replace(/\.?0+e/, "e").replace("+", "");
+        }
+        return String(c);
+      }
+
+      // Shunting-yard evaluator supporting +, -, *, /, ^ and parentheses
+      function evaluateTokens(rawTokens) {
+        if (!rawTokens.length) return 0;
+        const prec = { "+": 1, "-": 1, "*": 2, "/": 2, "^": 3 };
+        const rightAssoc = { "^": true };
+        const output = [];
+        const ops = [];
+
+        // Auto-close unmatched left parens
+        const tokens = rawTokens.slice();
+        let openCount = 0;
+        for (const t of tokens) {
+          if (t === "(") openCount++;
+          else if (t === ")") openCount = Math.max(0, openCount - 1);
+        }
+        while (openCount-- > 0) tokens.push(")");
+
+        for (const t of tokens) {
+          if (isOperator(t)) {
+            while (
+              ops.length &&
+              isOperator(ops[ops.length - 1]) &&
+              ((rightAssoc[t] && prec[t] < prec[ops[ops.length - 1]]) ||
+                (!rightAssoc[t] && prec[t] <= prec[ops[ops.length - 1]]))
+            ) {
+              output.push(ops.pop());
+            }
+            ops.push(t);
+          } else if (t === "(") {
+            ops.push(t);
+          } else if (t === ")") {
+            while (ops.length && ops[ops.length - 1] !== "(") {
+              output.push(ops.pop());
+            }
+            if (ops.length && ops[ops.length - 1] === "(") ops.pop();
+          } else {
+            const val = Number(t);
+            if (Number.isNaN(val)) return NaN;
+            output.push(val);
+          }
+        }
+        while (ops.length) {
+          const top = ops.pop();
+          if (top !== "(" && top !== ")") output.push(top);
+        }
+
+        const stack = [];
+        for (const item of output) {
+          if (typeof item === "number") {
+            stack.push(item);
+          } else {
+            if (stack.length < 2) return NaN;
+            const b = stack.pop();
+            const a = stack.pop();
+            let res;
+            switch (item) {
+              case "+": res = a + b; break;
+              case "-": res = a - b; break;
+              case "*": res = a * b; break;
+              case "/":
+                if (b === 0) return NaN;
+                res = a / b;
+                break;
+              case "^": res = Math.pow(a, b); break;
+              default: return NaN;
+            }
+            stack.push(res);
+          }
+        }
+        return stack.length === 1 ? cleanFloat(stack[0]) : NaN;
+      }
+
+      function renderTokensPretty(tokens) {
+        return tokens
+          .map((t) => {
+            if (OP_SYMBOL[t]) return ` ${OP_SYMBOL[t]} `;
+            if (t === "(" || t === ")") return t;
+            return formatNumber(t);
+          })
+          .join("")
+          .replace(/\(\s+/g, "(")
+          .replace(/\s+\)/g, ")")
+          .trim();
+      }
+
+      function factorial(n) {
+        if (!Number.isFinite(n) || n < 0 || !Number.isInteger(n) || n > 170) return NaN;
+        if (n === 0 || n === 1) return 1;
+        let out = 1;
+        for (let i = 2; i <= n; i++) out *= i;
+        return out;
+      }
+
+      /* ============================================================
+         Display Updating & Auto Font Scaling
+         ============================================================ */
+      function updateDisplay() {
+        const displayStr = state.error ? "Error" : formatNumber(state.current);
+        resultLine.textContent = displayStr;
+        resultLine.classList.toggle("is-error", state.error);
+
+        // Expression line
+        if (state.justEvaluated) {
+          exprLine.textContent = state.lastExprDisplay;
+        } else {
+          const allTokens = state.tokens.slice();
+          if (state.entering && state.current !== "") {
+            allTokens.push(state.current);
+          }
+          exprLine.textContent = allTokens.length ? renderTokensPretty(allTokens) : "";
+        }
+
+        // Scroll long lines to the right edge
+        exprLine.scrollLeft = exprLine.scrollWidth;
+        resultLine.scrollLeft = resultLine.scrollWidth;
+
+        // Smooth dynamic sizing like iOS Calculator
+        const len = displayStr.replace(/,/g, "").length;
+        const isSci = prefs.scientific;
+        const base = window.innerWidth <= 400 ? 54 : isSci ? 56 : 64;
+        let size = base;
+        if (len > 13) size = Math.max(26, base * 0.48);
+        else if (len > 10) size = Math.max(30, base * 0.60);
+        else if (len > 8) size = Math.max(36, base * 0.72);
+        else if (len > 6) size = Math.max(44, base * 0.85);
+        resultLine.style.fontSize = `${size}px`;
+
+        // Toggle AC vs Backspace button (signature iOS 18–27 behavior)
+        const showBackspace = state.entering && !state.justEvaluated && !state.error && state.current !== "0";
+        if (showBackspace) {
+          clearBtn.innerHTML = BACKSPACE_SVG;
+          clearBtn.classList.remove("is-ac");
+          clearBtn.setAttribute("aria-label", "Delete last digit");
+        } else {
+          clearBtn.textContent = "AC";
+          clearBtn.classList.add("is-ac");
+          clearBtn.setAttribute("aria-label", "All Clear");
+        }
+
+        // Highlight pending operator key
+        const pendingOp =
+          !state.entering && state.tokens.length && isOperator(state.tokens[state.tokens.length - 1])
+            ? state.tokens[state.tokens.length - 1]
+            : null;
+        document.querySelectorAll(".key--op").forEach((btn) => {
+          btn.classList.toggle("is-active", pendingOp === btn.dataset.val);
+        });
+
+        // Memory indicator
+        mrBtn.classList.toggle("has-memory", state.memory !== 0);
+      }
+
+      /* ============================================================
+         Core Input Handlers
+         ============================================================ */
+      function resetErrorIfNeeded() {
+        if (state.error) {
+          state.tokens = [];
+          state.current = "0";
+          state.entering = false;
+          state.justEvaluated = false;
+          state.error = false;
+          state.lastExprDisplay = "";
+          state.repeatOp = null;
+        }
+      }
+
+      function handleDigit(d) {
+        resetErrorIfNeeded();
+        if (state.justEvaluated) {
+          state.tokens = [];
+          state.lastExprDisplay = "";
+          state.justEvaluated = false;
+          state.repeatOp = null;
+          state.current = d;
+          state.entering = true;
+        } else if (!state.entering) {
+          // If last token was ")" or a number (e.g. constant), implicit multiply
+          const last = state.tokens[state.tokens.length - 1];
+          if (last === ")") state.tokens.push("*");
+          state.current = d;
+          state.entering = true;
+        } else if (state.current === "0") {
+          state.current = d;
+        } else if (state.current === "-0") {
+          state.current = "-" + d;
+        } else if (state.current.replace(/[^0-9]/g, "").length < 15) {
+          state.current += d;
+        }
+        updateDisplay();
+      }
+
+      function handleDot() {
+        resetErrorIfNeeded();
+        if (state.justEvaluated) {
+          state.tokens = [];
+          state.lastExprDisplay = "";
+          state.justEvaluated = false;
+          state.repeatOp = null;
+          state.current = "0.";
+          state.entering = true;
+        } else if (!state.entering) {
+          const last = state.tokens[state.tokens.length - 1];
+          if (last === ")") state.tokens.push("*");
+          state.current = "0.";
+          state.entering = true;
+        } else if (!state.current.includes(".") && !/[eE]/.test(state.current)) {
+          state.current += ".";
+        }
+        updateDisplay();
+      }
+
+      function handleClearOrBackspace() {
+        const showBackspace = state.entering && !state.justEvaluated && !state.error && state.current !== "0";
+        if (showBackspace) {
+          if (state.current.length <= 1 || (state.current.length === 2 && state.current.startsWith("-"))) {
+            state.current = "0";
+            state.entering = false;
+          } else {
+            state.current = state.current.slice(0, -1);
+            if (state.current.endsWith("e") || state.current.endsWith("e+") || state.current.endsWith("e-")) {
+              // trim cleanly
+            }
+          }
+          updateDisplay();
+          return;
+        }
+        allClear();
+      }
+
+      function allClear() {
+        state.tokens = [];
+        state.current = "0";
+        state.entering = false;
+        state.justEvaluated = false;
+        state.error = false;
+        state.lastExprDisplay = "";
+        state.repeatOp = null;
+        updateDisplay();
+      }
+
+      function handleNegate() {
+        resetErrorIfNeeded();
+        if (state.current === "0") {
+          state.current = "-0";
+          state.entering = true;
+        } else if (state.current === "-0") {
+          state.current = "0";
+        } else if (state.current.startsWith("-")) {
+          state.current = state.current.slice(1);
+        } else {
+          state.current = "-" + state.current;
+        }
+        if (state.justEvaluated) {
+          state.justEvaluated = false;
+          state.lastExprDisplay = "";
+        }
+        updateDisplay();
+      }
+
+      function handlePercent() {
+        resetErrorIfNeeded();
+        const curNum = Number(state.current);
+        if (!Number.isFinite(curNum)) return;
+
+        // Smart iOS percentage: 200 + 10% => 200 + 20 (= 220)
+        let pct = curNum / 100;
+        if (state.tokens.length >= 2) {
+          const op = state.tokens[state.tokens.length - 1];
+          if (op === "+" || op === "-") {
+            const baseVal = evaluateTokens(state.tokens.slice(0, -1));
+            if (Number.isFinite(baseVal)) {
+              pct = baseVal * (curNum / 100);
+            }
+          }
+        }
+        state.current = toResultString(pct);
+        state.entering = true;
+        state.justEvaluated = false;
+        updateDisplay();
+      }
+
+      function handleOperator(op) {
+        resetErrorIfNeeded();
+        if (state.justEvaluated) {
+          state.tokens = [state.current, op];
+          state.entering = false;
+          state.justEvaluated = false;
+          state.lastExprDisplay = "";
+          state.repeatOp = null;
+          updateDisplay();
+          return;
+        }
+
+        if (state.entering) {
+          state.tokens.push(state.current);
+          state.entering = false;
+        }
+
+        const last = state.tokens[state.tokens.length - 1];
+        if (!last) {
+          state.tokens.push(state.current || "0", op);
+        } else if (isOperator(last)) {
+          state.tokens[state.tokens.length - 1] = op;
+        } else if (last === "(") {
+          state.tokens.push("0", op);
+        } else {
+          state.tokens.push(op);
+        }
+
+        // Show live running preview for binary chains if safe
+        const previewTokens = state.tokens.slice(0, -1);
+        if (previewTokens.length && !isOperator(previewTokens[previewTokens.length - 1])) {
+          const val = evaluateTokens(previewTokens);
+          if (Number.isFinite(val)) {
+            state.current = toResultString(val);
+          }
+        }
+        updateDisplay();
+      }
+
+      function handleParen(p) {
+        resetErrorIfNeeded();
+        if (state.justEvaluated) {
+          state.tokens = [];
+          state.justEvaluated = false;
+          state.lastExprDisplay = "";
+          state.repeatOp = null;
+        }
+        if (p === "(") {
+          if (state.entering) {
+            state.tokens.push(state.current, "*");
+            state.entering = false;
+          } else {
+            const last = state.tokens[state.tokens.length - 1];
+            if (last && !isOperator(last) && last !== "(") {
+              state.tokens.push("*");
+            }
+          }
+          state.tokens.push("(");
+        } else {
+          const openCount = state.tokens.filter((t) => t === "(").length;
+          const closeCount = state.tokens.filter((t) => t === ")").length;
+          if (openCount <= closeCount) return;
+          if (state.entering) {
+            state.tokens.push(state.current);
+            state.entering = false;
+          } else if (isOperator(state.tokens[state.tokens.length - 1])) {
+            state.tokens.push(state.current);
+          }
+          state.tokens.push(")");
+        }
+        updateDisplay();
+      }
+
+      function handleEquals() {
+        if (state.error) {
+          allClear();
+          return;
+        }
+
+        // Repeated "=" behavior (like iOS Calculator)
+        if (state.justEvaluated && state.repeatOp) {
+          const { op, operand } = state.repeatOp;
+          const exprTokens = [state.current, op, operand];
+          const res = evaluateTokens(exprTokens);
+          if (!Number.isFinite(res)) {
+            state.error = true;
+            state.current = "Error";
+          } else {
+            const pretty = renderTokensPretty(exprTokens);
+            const resStr = toResultString(res);
+            state.lastExprDisplay = pretty;
+            state.current = resStr;
+            pushHistory(pretty, resStr);
+          }
+          updateDisplay();
+          return;
+        }
+
+        const evalTokens = state.tokens.slice();
+        if (state.entering) {
+          evalTokens.push(state.current);
+        } else if (evalTokens.length && isOperator(evalTokens[evalTokens.length - 1])) {
+          // e.g. "5 + =" behaves like "5 + 5"
+          evalTokens.push(state.current);
+        } else if (!evalTokens.length) {
+          return;
+        }
+
+        // Remember last binary op for repeated "="
+        if (evalTokens.length >= 3) {
+          const lastOp = evalTokens[evalTokens.length - 2];
+          const lastVal = evalTokens[evalTokens.length - 1];
+          if (isOperator(lastOp) && !Number.isNaN(Number(lastVal))) {
+            state.repeatOp = { op: lastOp, operand: lastVal };
+          } else {
+            state.repeatOp = null;
+          }
+        } else {
+          state.repeatOp = null;
+        }
+
+        const pretty = renderTokensPretty(evalTokens);
+        const res = evaluateTokens(evalTokens);
+        if (!Number.isFinite(res)) {
+          state.error = true;
+          state.current = "Error";
+          state.lastExprDisplay = pretty;
+          state.tokens = [];
+          state.entering = false;
+          state.justEvaluated = true;
+        } else {
+          const resStr = toResultString(res);
+          state.lastExprDisplay = pretty;
+          state.current = resStr;
+          state.tokens = [];
+          state.entering = false;
+          state.justEvaluated = true;
+          pushHistory(pretty, resStr);
+        }
+        updateDisplay();
+      }
+
+      function handleConstant(which) {
+        resetErrorIfNeeded();
+        if (state.justEvaluated) {
+          state.tokens = [];
+          state.lastExprDisplay = "";
+          state.justEvaluated = false;
+        }
+        const val = which === "pi" ? Math.PI : Math.E;
+        state.current = toResultString(val);
+        state.entering = true;
+        updateDisplay();
+      }
+
+      function handleEE() {
+        resetErrorIfNeeded();
+        if (state.justEvaluated) {
+          state.justEvaluated = false;
+          state.lastExprDisplay = "";
+        }
+        if (!/[eE]/.test(state.current)) {
+          state.current = `${state.current}e+`;
+          state.entering = true;
+          updateDisplay();
+        }
+      }
+
+      function handleRandom() {
+        resetErrorIfNeeded();
+        if (state.justEvaluated) {
+          state.tokens = [];
+          state.lastExprDisplay = "";
+          state.justEvaluated = false;
+        }
+        state.current = toResultString(Math.random());
+        state.entering = true;
+        updateDisplay();
+      }
+
+      function handleUnary(kind) {
+        resetErrorIfNeeded();
+        const x = Number(state.current);
+        if (!Number.isFinite(x)) return;
+        let out;
+        switch (kind) {
+          case "sq": out = x * x; break;
+          case "cb": out = x * x * x; break;
+          case "exp": out = Math.exp(x); break;
+          case "pow10": out = Math.pow(10, x); break;
+          case "pow2": out = Math.pow(2, x); break;
+          case "inv": out = x === 0 ? NaN : 1 / x; break;
+          case "sqrt": out = x < 0 ? NaN : Math.sqrt(x); break;
+          case "cbrt": out = Math.cbrt(x); break;
+          case "abs": out = Math.abs(x); break;
+          case "ln": out = x <= 0 ? NaN : Math.log(x); break;
+          case "log10": out = x <= 0 ? NaN : Math.log10(x); break;
+          case "log2": out = x <= 0 ? NaN : Math.log2(x); break;
+          case "fact": out = factorial(x); break;
+          default: return;
+        }
+        if (!Number.isFinite(out)) {
+          state.error = true;
+          state.current = "Error";
+        } else {
+          state.current = toResultString(out);
+          state.entering = true;
+          state.justEvaluated = false;
+        }
+        updateDisplay();
+      }
+
+      function handleTrig(fn) {
+        resetErrorIfNeeded();
+        const x = Number(state.current);
+        if (!Number.isFinite(x)) return;
+        const toRad = prefs.angle === "deg" ? Math.PI / 180 : 1;
+        const fromRad = prefs.angle === "deg" ? 180 / Math.PI : 1;
+        let out;
+        switch (fn) {
+          case "sin": out = Math.sin(x * toRad); break;
+          case "cos": out = Math.cos(x * toRad); break;
+          case "tan":
+            if (prefs.angle === "deg" && Math.abs(((x % 180) + 180) % 180 - 90) < 1e-12) out = NaN;
+            else out = Math.tan(x * toRad);
+            break;
+          case "asin": out = Math.asin(x) * fromRad; break;
+          case "acos": out = Math.acos(x) * fromRad; break;
+          case "atan": out = Math.atan(x) * fromRad; break;
+          case "sinh": out = Math.sinh(x); break;
+          case "cosh": out = Math.cosh(x); break;
+          case "tanh": out = Math.tanh(x); break;
+          case "asinh": out = Math.asinh(x); break;
+          case "acosh": out = Math.acosh(x); break;
+          case "atanh": out = Math.atanh(x); break;
+          default: return;
+        }
+        if (!Number.isFinite(out)) {
+          state.error = true;
+          state.current = "Error";
+        } else {
+          state.current = toResultString(out);
+          state.entering = true;
+          state.justEvaluated = false;
+        }
+        updateDisplay();
+      }
+
+      function handleMemory(cmd) {
+        const val = Number(state.current);
+        if (cmd === "mc") {
+          state.memory = 0;
+          showToast("Memory cleared");
+        } else if (cmd === "m+" && Number.isFinite(val)) {
+          state.memory = cleanFloat(state.memory + val);
+          showToast(`M = ${formatNumber(state.memory)}`);
+        } else if (cmd === "m-" && Number.isFinite(val)) {
+          state.memory = cleanFloat(state.memory - val);
+          showToast(`M = ${formatNumber(state.memory)}`);
+        } else if (cmd === "mr") {
+          resetErrorIfNeeded();
+          state.current = toResultString(state.memory);
+          state.entering = true;
+          state.justEvaluated = false;
+        }
+        updateDisplay();
+      }
+
+      /* ============================================================
+         History Sheet
+         ============================================================ */
+      function pushHistory(expr, result) {
+        prefs.history.unshift({ expr, result, ts: Date.now() });
+        if (prefs.history.length > 40) prefs.history.length = 40;
+        savePrefs();
+        if (historySheet.classList.contains("open")) renderHistory();
+      }
+
+      function renderHistory() {
+        historyList.innerHTML = "";
+        if (!prefs.history.length) {
+          const empty = document.createElement("div");
+          empty.className = "history-empty";
+          empty.textContent = "No calculations yet";
+          historyList.appendChild(empty);
+          clearHistoryBtn.style.visibility = "hidden";
+          return;
+        }
+        clearHistoryBtn.style.visibility = "visible";
+        prefs.history.forEach((item) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "history-item";
+          const e = document.createElement("span");
+          e.className = "history-expr";
+          e.textContent = item.expr;
+          const r = document.createElement("span");
+          r.className = "history-res";
+          r.textContent = formatNumber(item.result);
+          btn.append(e, r);
+          btn.addEventListener("click", () => {
+            resetErrorIfNeeded();
+            state.current = item.result;
+            state.tokens = [];
+            state.lastExprDisplay = item.expr;
+            state.justEvaluated = true;
+            state.entering = false;
+            updateDisplay();
+            toggleHistory(false);
+          });
+          historyList.appendChild(btn);
+        });
+      }
+
+      function toggleHistory(open) {
+        const shouldOpen = open !== undefined ? open : !historySheet.classList.contains("open");
+        if (shouldOpen) renderHistory();
+        historySheet.classList.toggle("open", shouldOpen);
+        historyBackdrop.classList.toggle("open", shouldOpen);
+        historySheet.setAttribute("aria-hidden", shouldOpen ? "false" : "true");
+      }
+
+      /* ============================================================
+         Toast Notification
+         ============================================================ */
+      let toastTimer;
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove("show"), 1350);
+      }
+
+      /* ============================================================
+         Pointer-Tracked Liquid Glass Specular Sheen
+         ============================================================ */
+      calcShell.addEventListener("pointermove", (e) => {
+        const key = e.target.closest(".key");
+        if (!key) return;
+        const rect = key.getBoundingClientRect();
+        const x = ((e.clientX - rect.left) / rect.width) * 100;
+        const y = ((e.clientY - rect.top) / rect.height) * 100;
+        key.style.setProperty("--mx", `${x.toFixed(1)}%`);
+        key.style.setProperty("--my", `${y.toFixed(1)}%`);
+      });
+
+      /* ============================================================
+         Event Delegation
+         ============================================================ */
+      calcShell.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-action]");
+        if (!btn) return;
+        const { action, val } = btn.dataset;
+        switch (action) {
+          case "digit": handleDigit(val); break;
+          case "dot": handleDot(); break;
+          case "clear": handleClearOrBackspace(); break;
+          case "negate": handleNegate(); break;
+          case "percent": handlePercent(); break;
+          case "op": handleOperator(val); break;
+          case "equals": handleEquals(); break;
+          case "paren": handleParen(val); break;
+          case "const": handleConstant(val); break;
+          case "ee": handleEE(); break;
+          case "rand": handleRandom(); break;
+          case "unary": handleUnary(val); break;
+          case "trig": handleTrig(val); break;
+          case "mem": handleMemory(val); break;
+          case "second":
+            state.second = !state.second;
+            updateSecondUI();
+            break;
+          case "angle":
+            prefs.angle = prefs.angle === "deg" ? "rad" : "deg";
+            savePrefs();
+            updateAngleUI();
+            break;
+          case "mode":
+            prefs.scientific = !prefs.scientific;
+            savePrefs();
+            applyMode();
+            break;
+        }
+      });
+
+      // Click display to copy
+      displayArea.addEventListener("click", async () => {
+        if (state.error) return;
+        const text = state.current;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+          }
+          showToast("Copied");
+        } catch {
+          showToast("Select to copy");
+        }
+      });
+
+      // Top bar & Sheet listeners
+      historyBtn.addEventListener("click", () => toggleHistory());
+      closeHistoryBtn.addEventListener("click", () => toggleHistory(false));
+      historyBackdrop.addEventListener("click", () => toggleHistory(false));
+      clearHistoryBtn.addEventListener("click", () => {
+        prefs.history = [];
+        savePrefs();
+        renderHistory();
+      });
+
+      themeBtn.addEventListener("click", () => {
+        prefs.theme = prefs.theme === "dark" ? "light" : "dark";
+        savePrefs();
+        applyTheme();
+      });
+
+      // Liquid Glass Slider
+      glassSlider.value = String(prefs.glass);
+      glassSlider.addEventListener("input", () => {
+        prefs.glass = Number(glassSlider.value);
+        applyGlassMaterial();
+        savePrefs();
+      });
+
+      // Accent Dots
+      accentDots.forEach((dot) => {
+        dot.addEventListener("click", () => {
+          prefs.accent = dot.dataset.swatch;
+          savePrefs();
+          applyAccent();
+        });
+      });
+
+      // Keyboard Support with tactile key flash
+      function pulseKey(selector) {
+        const el = document.querySelector(selector);
+        if (!el) return;
+        el.classList.add("is-pressed");
+        setTimeout(() => el.classList.remove("is-pressed"), 110);
+      }
+
+      document.addEventListener("keydown", (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const k = e.key;
+        if (k === "Escape") {
+          if (historySheet.classList.contains("open")) {
+            toggleHistory(false);
+          } else {
+            allClear();
+            pulseKey("#clearBtn");
+          }
+          return;
+        }
+        if (historySheet.classList.contains("open")) return;
+
+        if (/^[0-9]$/.test(k)) {
+          e.preventDefault();
+          handleDigit(k);
+          pulseKey(`button[data-action="digit"][data-val="${k}"]`);
+        } else if (k === ".") {
+          e.preventDefault();
+          handleDot();
+          pulseKey(`button[data-action="dot"]`);
+        } else if (k === "+" || k === "-" || k === "*" || k === "/" || k === "^") {
+          e.preventDefault();
+          handleOperator(k);
+          pulseKey(`button[data-action="op"][data-val="${k}"]`);
+        } else if (k === "%") {
+          e.preventDefault();
+          handlePercent();
+          pulseKey("#pctBtn");
+        } else if (k === "(" || k === ")") {
+          e.preventDefault();
+          handleParen(k);
+          pulseKey(`button[data-action="paren"][data-val="${k}"]`);
+        } else if (k === "Enter" || k === "=") {
+          e.preventDefault();
+          handleEquals();
+          pulseKey("#eqBtn");
+        } else if (k === "Backspace") {
+          e.preventDefault();
+          handleClearOrBackspace();
+          pulseKey("#clearBtn");
+        } else if (k.toLowerCase() === "c") {
+          allClear();
+          pulseKey("#clearBtn");
+        }
+      });
+
+      // Re-measure result font on resize
+      window.addEventListener("resize", updateDisplay);
+
+      /* ============================================================
+         Boot
+         ============================================================ */
+      applyAccent();
+      applyTheme();
+      applyMode();
+      updateSecondUI();
+    })();
+  </script>
+</body>
+</html>
