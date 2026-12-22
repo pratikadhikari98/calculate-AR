@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>iOS 27 Calculator — Liquid Glass</title>
   <meta name="description" content="An interactive HTML, CSS, and JavaScript calculator inspired by iOS 27 Liquid Glass design, featuring a Clear-to-Tinted glass slider, Basic and Scientific modes, and a floating history sheet." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2312141a'/%3E%3Crect x='11' y='10' width='42' height='16' rx='6' fill='%23252a36'/%3E%3Ccircle cx='19' cy='38' r='6' fill='%233d4352'/%3E%3Ccircle cx='32' cy='38' r='6' fill='%233d4352'/%3E%3Ccircle cx='45' cy='38' r='6' fill='%23ff9f0a'/%3E%3Ccircle cx='19' cy='51' r='6' fill='%233d4352'/%3E%3Ccircle cx='32' cy='51' r='6' fill='%233d4352'/%3E%3Ccircle cx='45' cy='51' r='6' fill='%23ff9f0a'/%3E%3C/svg%3E" />
   <style>
     /* ============================================================
        iOS 27 Liquid Glass Design Tokens
@@ -153,7 +154,7 @@
       justify-content: center;
       min-height: 100vh;
       min-height: 100dvh;
-      padding: 24px 16px 28px;
+      padding: 16px;
       position: relative;
       transition: background-color 0.45s var(--smooth), color 0.35s var(--smooth);
       user-select: none;
@@ -276,7 +277,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 18px;
+      gap: 12px;
     }
 
     /* ============================================================
@@ -287,7 +288,7 @@
       width: 100%;
       max-width: 374px;
       border-radius: var(--radius-shell);
-      padding: 18px 18px 22px;
+      padding: 16px 16px 18px;
       background: var(--shell-bg);
       backdrop-filter: blur(var(--shell-blur, 26px)) saturate(var(--glass-sat)) brightness(var(--glass-bright));
       -webkit-backdrop-filter: blur(var(--shell-blur, 26px)) saturate(var(--glass-sat)) brightness(var(--glass-bright));
@@ -423,8 +424,8 @@
        Display Area
        ============================================================ */
     .display {
-      padding: 18px 10px 6px;
-      min-height: 124px;
+      padding: 10px 10px 4px;
+      min-height: 104px;
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
@@ -539,6 +540,7 @@
     }
 
     .sci-pad {
+      grid-column: 1;
       display: grid;
       grid-template-columns: repeat(6, 1fr);
       gap: 10px;
@@ -561,6 +563,7 @@
     }
 
     .basic-pad {
+      grid-column: 2;
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 11px;
@@ -574,7 +577,8 @@
       --mx: 50%;
       --my: 20%;
       position: relative;
-      height: 70px;
+      isolation: isolate;
+      height: 66px;
       border-radius: var(--radius-pill);
       border: 0;
       padding: 0;
@@ -611,6 +615,7 @@
       content: "";
       position: absolute;
       inset: 0;
+      z-index: -1;
       border-radius: inherit;
       background:
         radial-gradient(circle 64px at var(--mx) var(--my), rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.08) 42%, transparent 72%),
@@ -625,6 +630,7 @@
       content: "";
       position: absolute;
       inset: 0;
+      z-index: -1;
       border-radius: inherit;
       box-shadow: inset 0 -10px 18px -12px rgba(0, 0, 0, 0.32);
       pointer-events: none;
@@ -1079,6 +1085,16 @@
 
     /* Responsive adjustments for mobile / narrow viewports */
     @media (max-width: 720px) {
+      .keypads-wrap {
+        grid-template-columns: 1fr;
+        gap: 0;
+      }
+
+      .basic-pad {
+        grid-column: 1;
+        width: 100%;
+      }
+
       .calc-shell.is-scientific {
         max-width: 420px;
       }
@@ -1089,6 +1105,7 @@
       }
 
       .sci-pad {
+        grid-column: 1;
         display: none;
       }
 
